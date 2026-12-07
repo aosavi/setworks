@@ -4,9 +4,9 @@ Setworks are networks of complex set intersections. Setworks are set visualizati
 
 Setworks do not depend on a particular programming language. Grab a pen and paper, or a sophisticated package dedicated to graphs in the language of your choice.
 
-The [Shiny app](https://aosavi.shinyapps.io/setworks/) demonstrates setworks in [R](https://www.r-project.org/), powered by [ggraph](https://ggraph.data-imaginist.com/).
+The [Shiny app](https://aosavi-setworks.share.connect.posit.cloud/) demonstrates setworks in [R](https://www.r-project.org/), powered by [ggraph](https://ggraph.data-imaginist.com/). See [what's new in v0.2](shiny/NEWS.md).
 
-Use of the web app is limited to 25 hours per month. If it is no longer available, just download this repository and run the app in [RStudio](https://www.rstudio.com/products/rstudio/).
+To run the app locally, download this repository and run `shiny::runApp("shiny")` in R. See [shiny/README.md](shiny/README.md) for the required packages.
 
 ## Contribute
 
