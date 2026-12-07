@@ -2,64 +2,54 @@ pairwise_setwork <- function(data, elements, sets) {
 
   # Prepare data ===============================================================
 
-  df <- data %>% dplyr::select(-!!elements)
-  df <- df %>% dplyr::select(!!!sets)
-
+  df <- data %>% dplyr::select(!!!sets)
   set_names <- names(df)
   set_n <- length(set_names)
-  names(df) <- as.character(1:set_n)
+  m <- as.matrix(df) == 1
 
   # Transform data =============================================================
 
-  # Nodes
-  df_nodes <- df %>%
-    colSums() %>%
-    tibble::as_tibble(rownames = "name") %>%
-    dplyr::rename(size = value) %>%
-    dplyr::mutate(label = set_names)
+  # Nodes: set sizes
+  df_nodes <- tibble::tibble(name = as.character(seq_len(set_n)),
+                             label = set_names,
+                             size = colSums(m))
 
-  # Pairwise intersections
-  cols <- 1:set_n
-
-  combs <- asplit(combn(cols, 2), 2)
-
-  lapply(combs, function(x) {
-    df <<- df %>% dplyr::mutate(!!paste0(x, collapse = " ") :=
-                                  as.numeric(rowMeans(df[, x]) == 1))
-  })
-
-  # Edges
-  df_edges <- df[-cols] %>%
-    colSums() %>%
-    tibble::as_tibble(rownames = "name") %>%
-    tidyr::separate(name, c("from", "to")) %>%
-    dplyr::rename(size = value)
+  # Edges: pairwise intersection sizes. Empty intersections get no edge, so
+  # they don't show up as a thin line and a "0" in the legend.
+  pairs <- utils::combn(set_n, 2)
+  df_edges <- tibble::tibble(
+    from = pairs[1, ],
+    to = pairs[2, ],
+    size = apply(pairs, 2, function(p) sum(m[, p[1]] & m[, p[2]]))
+  ) %>%
+    dplyr::filter(size > 0)
 
   # Create graph ===============================================================
 
   graph <- tidygraph::tbl_graph(nodes = df_nodes, edges = df_edges)
 
   graph %>%
-    ggraph::ggraph(layout = 'linear', circular = TRUE) +
+    ggraph::ggraph(layout = "linear", circular = TRUE) +
     ggplot2::scale_size(range = c(1, 14)) +
-    ggraph::scale_edge_size(range = c(1, 10)) +
-    ggraph::geom_edge_link(aes(width = size),
-                           color = "dimgrey") +
-    ggraph::geom_node_point(aes(size = size),
+    ggraph::scale_edge_width(range = c(1, 10)) +
+    ggraph::geom_edge_link(ggplot2::aes(width = size),
+                           colour = "dimgrey") +
+    ggraph::geom_node_point(ggplot2::aes(size = size),
                             shape = 21,
-                            color = "dimgrey",
+                            colour = "dimgrey",
                             fill = "white") +
-    ggraph::geom_node_label(aes(label = label),
+    ggraph::geom_node_label(ggplot2::aes(label = label),
                             nudge_y = -.1,
                             size = 3,
-                            color = "white",
+                            colour = "white",
                             fill = "grey") +
+    ggplot2::coord_cartesian(clip = "off") +
     ggplot2::theme_void() +
     ggplot2::labs(size = "Set Size", edge_width = "Intersection Size") +
     ggplot2::theme(legend.position = "bottom",
-                   plot.margin = unit(c(1, 1, 1, 1), "pt")) +
-    ggplot2::guides(size = guide_legend(title.position = "top"),
-                    edge_width = guide_legend(title.position = "top")) +
-    ggplot2::scale_x_continuous(expand = expansion(c(.075, .075))) +
-    ggplot2::scale_y_continuous(expand = expansion(c(.10, .10)))
+                   plot.margin = ggplot2::unit(rep(10, 4), "mm")) +
+    ggplot2::guides(size = ggplot2::guide_legend(title.position = "top"),
+                    edge_width = ggplot2::guide_legend(title.position = "top")) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(c(.15, .15))) +
+    ggplot2::scale_y_continuous(expand = ggplot2::expansion(c(.10, .10)))
 }
