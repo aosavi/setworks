@@ -1,8 +1,9 @@
 library("shiny")
-library("rsconnect")
-library("tidyverse")
-library("ggraph")
 library("bslib")
+library("dplyr")
+library("readr")
+library("ggplot2")
+library("ggraph")  # also provides the `whigs` example data
 
 # UI ===========================================================================
 
@@ -12,7 +13,7 @@ ui <- fluidPage(
   theme = bs_theme(version = 4, bootswatch = "journal"),
 
   # App title ------------------------------------------------------------------
-  titlePanel("Setworks v0.1", windowTitle = "Shiny Setworks"),
+  titlePanel("Setworks v0.2", windowTitle = "Shiny Setworks"),
   p(strong("Set visualizations that scale")),
 
   # Sidebar layout -------------------------------------------------------------
@@ -119,8 +120,8 @@ ui <- fluidPage(
                    selected = "",
                    inline = TRUE),
 
-      p(em("Waterfall setwork: numbers represent sets, dictated by the order of
-        the selection.")),
+      p(em("Waterfall setwork: numbers represent sets, in the order of the
+        selection (see the Sets legend).")),
 
       # Download plots ---------------------------------------------------------
 
@@ -160,7 +161,7 @@ ui <- fluidPage(
 
       conditionalPanel(
         condition = "input.setwork == 'chord'",
-        plotOutput(outputId = "chordSetwork")
+        plotOutput(outputId = "chordSetwork", height = "auto")
       ),
 
       conditionalPanel(
@@ -173,7 +174,7 @@ ui <- fluidPage(
 
 # SERVER =======================================================================
 
-server <- function(input, output) {
+server <- function(input, output, session) {
 
   # Pick data ------------------------------------------------------------------
 
@@ -236,46 +237,51 @@ server <- function(input, output) {
                    multiple = TRUE)
   })
 
-  # Select setwork -------------------------------------------------------------
+  # Select setwork -----------------------------------------------------------
 
-  # Pairwise
-  output$pairwiseSetwork <- renderPlot({
-    pairwise_setwork(data = dataframe(),
-                     elements = input$elements,
-                     sets = input$sets)
+  # The plot for the chosen setwork; shared by the plot outputs and downloads
+  setworkPlot <- reactive({
+    req(dataframe(), input$elements, input$setwork != "")
+    validate(need(length(input$sets) >= 2, "Select at least two sets."))
+    switch(input$setwork,
+           pairwise = pairwise_setwork(data = dataframe(),
+                                       elements = input$elements,
+                                       sets = input$sets),
+           chord = chord_setwork(data = dataframe(),
+                                 elements = input$elements,
+                                 sets = input$sets),
+           waterfall = waterfall_setwork(data = dataframe(),
+                                         elements = input$elements,
+                                         sets = input$sets))
   })
 
-  # Chord
-  output$chordSetwork <- renderPlot({
-    chord_setwork(data = dataframe(),
-                  elements = input$elements,
-                  sets = input$sets)
-  })
-
-  # Waterfall
-  output$waterfallSetwork <- renderPlot({
-    waterfall_setwork(data = dataframe(),
-                      elements = input$elements,
-                      sets = input$sets)
-  })
-
-  # Download last plot ---------------------------------------------------------
-
-  # PDF
-  output$downloadPDF <- downloadHandler(
-    filename = function() { paste("awesome_setwork", ".pdf", sep = "") },
-    content = function(file) {
-      ggsave(file, plot = last_plot(), device = "pdf")
+  output$pairwiseSetwork <- renderPlot(setworkPlot())
+  # Chord labels and legends take fixed space, so give the chord plot a
+  # square area (height follows the panel width) instead of the default 400px
+  output$chordSetwork <- renderPlot(
+    setworkPlot(),
+    height = function() {
+      max(500, session$clientData$output_chordSetwork_width + 150)
     }
   )
+  output$waterfallSetwork <- renderPlot(setworkPlot())
 
-  # PNG
-  output$downloadPNG <- downloadHandler(
-    filename = function() { paste("awesome_setwork", ".png", sep = "") },
-    content = function(file) {
-      ggsave(file, plot = last_plot(), device = "png")
-    }
-  )
+  # Download current plot -----------------------------------------------------
+
+  saveSetwork <- function(device) {
+    downloadHandler(
+      filename = function() {
+        paste0(input$setwork, "_setwork.", device)
+      },
+      content = function(file) {
+        ggsave(file, plot = setworkPlot(), device = device,
+               width = 8, height = 9, units = "in", dpi = 300, bg = "white")
+      }
+    )
+  }
+
+  output$downloadPDF <- saveSetwork("pdf")
+  output$downloadPNG <- saveSetwork("png")
 }
 
 shiny::shinyApp(ui = ui, server = server)
